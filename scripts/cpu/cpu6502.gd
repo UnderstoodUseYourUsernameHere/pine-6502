@@ -20,6 +20,7 @@ var pc := 0
 var p := FLAG_U  |  FLAG_I
 var cycles := 0
 var memory := PackedByteArray()
+var page_crossed := false
 
 func _init() -> void:
 	memory.resize(0x10000)
@@ -63,3 +64,54 @@ func set_flag(flag: int, on: bool) -> void:
 		p |= flag
 	else:
 		p &= ~flag
+
+## Fetching stuff
+func fetch() -> int:
+	var value := read(pc)
+	pc = (pc + 1) & 0xFFFF
+	return value
+
+func fetch16() -> int:
+	var lo := fetch()
+	var hi := fetch()
+	return lo | (hi << 8)
+
+## Addresses modes
+func addr_imm() -> int:
+	var address := pc
+	pc = (pc + 1) & 0xFFFF
+	return address
+
+func addr_zp() -> int:
+	return fetch()
+
+func addr_zpx() -> int:
+	return (fetch() + x) & 0xFF
+
+func addr_zpy() -> int:
+	return (fetch() + y) & 0xFF
+
+func addr_abs() -> int:
+	return fetch16()
+
+func addr_absx() -> int:
+	return _indexed(fetch16(), x)
+
+func addr_absy() -> int:
+	return _indexed(fetch16(), y)
+
+func addr_indx() -> int:
+	return _read16_zp(fetch() + 1)
+
+func addr_indy() -> int:
+	return _indexed(_read16_zp(fetch()), y)
+
+func _indexed(base: int, offset: int) -> int:
+	var address := (base + offset) & 0xFFFF
+	page_crossed = (base & 0xFF00) != (address & 0xFF00)
+	return address
+
+func _read16_zp(zp: int) -> int:
+	var lo := read(zp & 0xFF)
+	var hi := read((zp + 1) & 0xFF)
+	return lo | (hi << 8)
