@@ -7,6 +7,7 @@ var failed := 0
 
 func _ready() -> void:
 	test_reset()
+	test_load_store()
 	test_addressing()
 	print ("%d passed, %d failed" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
@@ -60,3 +61,29 @@ func test_addressing() -> void:
 	cpu.y = 5
 	cpu.load_bytes(0x0010, PackedByteArray([0x00, 0x20]))
 	check("indy", cpu.addr_indy(), 0x2005)
+
+func test_load_store() -> void:
+	var cpu := make_cpu([0xA9, 0x80, 0xAA, 0x8D, 0x00, 0x02, 0xA0, 0x00, 0x8C, 0x01, 0x02])
+	cpu.load_bytes(0x0201, PackedByteArray([0xFF]))
+	for i in 5:
+		cpu.step()
+	check("lda", cpu.a, 0x80)
+	check("tax", cpu.x, 0x80)
+	check("sta", cpu.peek(0x0200), 0x80)
+	check("sty", cpu.peek(0x0201), 0)
+	check("Z after ldy #0", cpu.get_flag(CPU.FLAG_Z), true)
+	check("N after ldy #0", cpu.get_flag(CPU.FLAG_N), false)
+	check("cycles", cpu.cycles, 14)
+	
+	cpu = make_cpu([0xBD, 0xFF, 0x02])
+	cpu.x = 1
+	check("load page cross cost", cpu.step(), 5)
+	
+	cpu = make_cpu([0x9D, 0xFF, 0x02])
+	cpu.x = 1
+	check("Store fixed cost", cpu.step(), 5)
+	
+	cpu = make_cpu([0x02])
+	check("bad opcode cycles", cpu.step(), 0)
+	check("bad opcode jams", cpu.jammed, true)
+	check("bad opcode keeps pc", cpu.pc, 0x0600)
