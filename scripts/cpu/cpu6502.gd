@@ -175,6 +175,66 @@ func step() -> int:
 		0x9A:
 			sp = x
 			cycles += 2
+		## Stack
+		0x48:
+			_push(a)
+			cycles += 3
+		0x68:
+			a = _set_nz(_pull())
+			cycles += 4
+		0x08:
+			_push(p | FLAG_B | FLAG_U)
+			cycles += 3
+		0x28:
+			p = (_pull() | FLAG_U) & ~FLAG_B
+			cycles += 4
+		## Jumps
+		0x4C:
+			pc = addr_abs()
+			cycles += 3
+		0x6C: _jmp_indirect()
+		0x20: _jsr()
+		0x60: _rts()
+		## Branches
+		0x10: _branch(not get_flag(FLAG_N))
+		0x30: _branch(get_flag(FLAG_N))
+		0x50: _branch(not get_flag(FLAG_V))
+		0x70: _branch(get_flag(FLAG_V))
+		0x90: _branch(not get_flag(FLAG_C))
+		0xB0: _branch(get_flag(FLAG_C))
+		0xD0: _branch(not get_flag(FLAG_Z))
+		0xF0: _branch(get_flag(FLAG_Z))
+		## CMP
+		0xC9: _compare(a, addr_imm(), 2)
+		0xC5: _compare(a, addr_zp(), 3)
+		0xD5: _compare(a, addr_zpx(), 4)
+		0xCD: _compare(a, addr_abs(), 4)
+		0xDD: _compare(a, addr_absx(), 4)
+		0xD9: _compare(a, addr_absy(), 4)
+		0xC1: _compare(a, addr_indx(), 6)
+		0xD1: _compare(a, addr_indy(), 5)
+		## CPX & CPY
+		0xE0: _compare(x, addr_imm(), 2)
+		0xE4: _compare(x, addr_zp(), 3)
+		0xEC: _compare(x, addr_abs(), 4)
+		0xC0: _compare(y, addr_imm(), 2)
+		0xC4: _compare(y, addr_zp(), 3)
+		0xCC: _compare(y, addr_abs(), 4)
+		## INDex inc/dec
+		0xE8: x = _implied((x + 1) & 0xFF)
+		0xC8: y = _implied((y + 1) & 0xFF)
+		0xCA: x = _implied((x - 1) & 0xFF)
+		0x88: y = _implied((y - 1) & 0xFF)
+		## Flags
+		0x18: _flag_op(FLAG_C, false)
+		0x38: _flag_op(FLAG_C, true)
+		0x58: _flag_op(FLAG_I, false)
+		0x78: _flag_op(FLAG_I, true)
+		0xB8: _flag_op(FLAG_V, false)
+		0xD8: _flag_op(FLAG_D, false)
+		0xF8: _flag_op(FLAG_D, true)
+		## NOP
+		0xEA: cycles += 2
 		_:
 			jammed = true
 			pc = start_pc
@@ -209,3 +269,56 @@ func _store(address: int, value: int, base_cycles: int) -> void:
 func _implied(value: int) -> int:
 	cycles += 2
 	return _set_nz(value)
+
+## Stack
+func _push(value: int) -> void:
+	write(0x0100 | sp, value)
+	sp = (sp - 1) & 0xFF
+
+func _pull() -> int:
+	sp = (sp + 1) & 0xFF
+	return read(0x0100 | sp)
+
+## control fllows
+func _jmp_indirect() -> void:
+	var pointer := fetch16()
+	var lo := read(pointer)
+	var hi := read((pointer & 0xFF00) | ((pointer + 1) & 0xFF))
+	pc = lo | (hi << 8)
+	cycles += 5
+
+func _jsr() -> void:
+	var target := fetch16()
+	var return_address := (pc - 1) & 0xFFFF
+	_push(return_address >> 8)
+	_push(return_address & 0xFF)
+	pc = target 
+	cycles += 6
+
+func _rts() -> void:
+	var lo := _pull()
+	var hi := _pull()
+	pc = ((lo | (hi << 8)) + 1) & 0xFFFF
+	cycles += 6
+
+func _branch(taken: bool) -> void:
+	var offset := fetch()
+	if offset >= 0x80:
+		offset -= 0x100
+	cycles += 2
+	if taken:
+		var target := (pc + offset) & 0xFFFF
+		cycles += 1
+		if (target & 0xFF00) != (pc & 0xFF00):
+			cycles += 1
+		pc = target
+
+func _compare(register: int, address: int, base_cycles: int) -> void:
+	var value := _read_operand(address)
+	set_flag(FLAG_C, register >= value)
+	_set_nz((register - value) & 0xFF)
+	cycles += base_cycles
+
+func _flag_op(flag: int, on: bool) -> void:
+	set_flag(flag, on)
+	cycles += 2 

@@ -8,6 +8,7 @@ var failed := 0
 func _ready() -> void:
 	test_reset()
 	test_load_store()
+	test_control_flow()
 	test_addressing()
 	print ("%d passed, %d failed" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
@@ -87,3 +88,32 @@ func test_load_store() -> void:
 	check("bad opcode cycles", cpu.step(), 0)
 	check("bad opcode jams", cpu.jammed, true)
 	check("bad opcode keeps pc", cpu.pc, 0x0600)
+
+func test_control_flow() -> void:
+	## JSR sub, PHA, LDA #0, PLA, CMP #7, NOP, sub: LDA #7 RTS
+	var cpu := make_cpu([0x20, 0x0A, 0x06, 0x48, 0xA9, 0x00, 0x68, 0xC9, 0x07, 0xEA, 0xA9, 0x07, 0x60])
+	for i in 7:
+		cpu.step()
+	check("pla restores a", cpu.a, 7)
+	check("cmp sets C", cpu.get_flag(CPU.FLAG_C), true)
+	check("cmp sets Z", cpu.get_flag(CPU.FLAG_Z), true)
+	check("stack balanced", cpu.sp, 0xFD)
+	check("returned from sub", cpu.pc, 0x0609)
+	check("cycles", cpu.cycles, 25)
+	
+	cpu = make_cpu([0x6C, 0xFF, 0x02])
+	cpu.load_bytes(0x02FF, PackedByteArray([0x34, 0x99]))
+	cpu.load_bytes(0x0200, PackedByteArray([0x12]))
+	cpu.step()
+	check("jmp indirect bug", cpu.pc, 0x1234)
+	
+	cpu = make_cpu([])
+	cpu.load_bytes(0x06FD, PackedByteArray([0xD0, 0x10]))
+	cpu.pc = 0x06FD
+	check("branch across page cost", cpu.step(), 4)
+	
+	cpu = make_cpu([0x08, 0x28])
+	cpu.step()
+	check("php sets B", cpu.peek(0x01FD), 0x34)
+	cpu.step()
+	check("plp drops B", cpu.p, 0x24)
