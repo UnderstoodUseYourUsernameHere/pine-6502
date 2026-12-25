@@ -235,6 +235,37 @@ func step() -> int:
 		0xF8: _flag_op(FLAG_D, true)
 		## NOP
 		0xEA: cycles += 2
+		## AND
+		0x29: _and(addr_imm(), 2)
+		0x25: _and(addr_zp(), 3)
+		0x35: _and(addr_zpx(), 4)
+		0x2D: _and(addr_abs(), 4)
+		0x3D: _and(addr_absx(), 4)
+		0x39: _and(addr_absy(), 4)
+		0x21: _and(addr_indx(), 6)
+		0x31: _and(addr_indy(), 5)
+		## ORA
+		0x09: _ora(addr_imm(), 2)
+		0x05: _ora(addr_zp(), 3)
+		0x15: _ora(addr_zpx(), 4)
+		0x0D: _ora(addr_abs(), 4)
+		0x1D: _ora(addr_absx(), 4)
+		0x19: _ora(addr_absy(), 4)
+		0x01: _ora(addr_indx(), 6)
+		0x11: _ora(addr_indy(), 5)
+		## EOR
+		0x49: _eor(addr_imm(), 2)
+		0x45: _eor(addr_zp(), 3)
+		0x55: _eor(addr_zpx(), 4)
+		0x4D: _eor(addr_abs(), 4)
+		0x5D: _eor(addr_absx(), 4)
+		0x59: _eor(addr_absy(), 4)
+		0x41: _eor(addr_indx(), 6)
+		0x51: _eor(addr_indy(), 5)
+		## BIt
+		0x24: _bit(addr_zp(), 3)
+		0x2C: _bit(addr_abs(), 4)
+		
 		_:
 			jammed = true
 			pc = start_pc
@@ -322,3 +353,23 @@ func _compare(register: int, address: int, base_cycles: int) -> void:
 func _flag_op(flag: int, on: bool) -> void:
 	set_flag(flag, on)
 	cycles += 2 
+
+## LOgic
+func _and(address: int, base_cycles: int) -> void:
+	a = _set_nz(a & _read_operand(address))
+	cycles += base_cycles
+
+func _ora(address: int, base_cycles: int) -> void:
+	a = _set_nz(a | _read_operand(address))
+	cycles += base_cycles
+
+func _eor(address: int, base_cycles: int) -> void:
+	a = _set_nz(a ^ _read_operand(address))
+	cycles += base_cycles
+
+func _bit(address: int, base_cyles: int) -> void:
+	var value := read(address)
+	set_flag(FLAG_Z, (a & value) == 0)
+	set_flag(FLAG_N, (value & 0x80) != 0)
+	set_flag(FLAG_V, (value & 0x40) != 0)
+	cycles += base_cyles

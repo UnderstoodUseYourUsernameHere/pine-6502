@@ -9,6 +9,7 @@ func _ready() -> void:
 	test_reset()
 	test_load_store()
 	test_control_flow()
+	test_logic()
 	test_copy_loop()
 	test_addressing()
 	print ("%d passed, %d failed" % [passed, failed])
@@ -139,3 +140,31 @@ func test_copy_loop() -> void:
 	check("x is length", cpu.x, 4)
 	check("Z from terminator", cpu.get_flag(CPU.FLAG_Z), true)
 	check("loop cycles", cpu.cycles, 73)
+
+func test_logic() -> void:
+	## AND #$AA, ORA #$11, EOR #$FF
+	var cpu := make_cpu([0x29, 0xAA, 0x09, 0x11, 0x49, 0xFF])
+	cpu.a = 0xCC
+	cpu.step()
+	check("and", cpu.a, 0x88)
+	check("and sets N", cpu.get_flag(CPU.FLAG_N), true)
+	cpu.step()
+	check("ora", cpu.a, 0x99)
+	cpu.step()
+	check("eor", cpu.a, 0x66)
+	check("eor clears N", cpu.get_flag(CPU.FLAG_N), false)
+	
+	## BIT $10
+	cpu = make_cpu([0x24, 0x10])
+	cpu.a = 0x01
+	cpu.write(0x0010, 0xC0)
+	check("bit cost", cpu.step(), 3)
+	check("bit Z", cpu.get_flag(CPU.FLAG_Z), true)
+	check("bit N", cpu.get_flag(CPU.FLAG_V), true)
+	check("bit V", cpu.get_flag(CPU.FLAG_V), true)
+	check("bit keeps a", cpu.a, 0x01)
+	
+	## AND $02FF, X
+	cpu = make_cpu([0x3D, 0xFF, 0x02])
+	cpu.x = 1
+	check("and page cross cost", cpu.step(), 5)
