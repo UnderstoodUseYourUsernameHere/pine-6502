@@ -13,6 +13,7 @@ func _ready() -> void:
 	test_arithmetic()
 	test_addressing()
 	test_interrupts()
+	test_opcode_table()
 	test_opcode_count()
 	test_decimal()
 	test_logic()
@@ -297,3 +298,20 @@ func test_opcode_count() -> void:
 		if not cpu.jammed:
 			supported += 1
 	check("official opcodes", supported, 151)
+
+func test_opcode_table() -> void:
+	var seen := {}
+	var wrong_sizes := 0
+	for op: String in Opcodes.TABLE:
+		for mode: String in Opcodes.TABLE[op]:
+			var opcode: int = Opcodes.TABLE[op][mode]
+			seen[opcode] = true
+			if op in ["JMP", "JSR", "RTS", "RTI", "BRK"]:
+				continue
+			var cpu := make_cpu([opcode])
+			cpu.step()
+			if cpu.pc - 0x0600 != Opcodes.SIZES[mode]:
+				wrong_sizes += 1
+				print("Wrong size: %s %s" % [op, mode])
+	check("table opcodes", seen.size(), 151)
+	check("table sizes match cpu", wrong_sizes, 0)
