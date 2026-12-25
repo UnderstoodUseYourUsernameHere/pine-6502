@@ -11,6 +11,7 @@ func _ready() -> void:
 	test_control_flow()
 	test_shifting()
 	test_arithmetic()
+	test_decimal()
 	test_logic()
 	test_copy_loop()
 	test_addressing()
@@ -219,3 +220,43 @@ func test_arithmetic() -> void:
 	check_math("sbc", 0xE9, 0x05, 0x03, true, 0x02, true, false)
 	check_math("sbc borrow", 0xE9, 0x03, 0x05, true, 0xFE, false, false)
 	check_math("sbc overflow", 0xE9, 0x50, 0xB0, true, 0xA0, false, true)
+
+func to_bcd(n: int) -> int:
+	@warning_ignore("integer_division")
+	return (n / 10) * 16 + n % 10
+
+func test_decimal() -> void:
+	var cpu := make_cpu([])
+	var adc_errors := 0
+	var sbc_errors := 0
+	for left in 100:
+		for right in 100:
+			for carry in 2:
+				cpu.load_bytes(0x0600, PackedByteArray([0x69, to_bcd(right)]))
+				cpu.pc = 0x0600
+				cpu.a = to_bcd(left)
+				cpu.p = CPU.FLAG_U | CPU.FLAG_D | carry
+				cpu.step()
+				var sum: int = left + right + carry
+				if cpu.a != to_bcd(sum % 100) or cpu.get_flag(CPU.FLAG_C) != (sum > 99):
+					adc_errors += 1
+				cpu.load_bytes(0x0600, PackedByteArray([0xE9, to_bcd(right)]))
+				cpu.pc = 0x0600
+				cpu.a = to_bcd(left)
+				cpu.p = CPU.FLAG_U | CPU.FLAG_D | carry
+				cpu.step()
+				var difference: int = left - right - (1 - carry)
+				if cpu.a != to_bcd(posmod(difference, 100)) or cpu.get_flag(CPU.FLAG_C) != (difference >= 0):
+					sbc_errors += 1
+	check("decimal adc errors", adc_errors, 0)
+	check("decimal sbc errors", sbc_errors, 0)
+	
+	## NMOS quirk: $99 + $01 = $00, but Z is still clear
+	cpu = make_cpu([0x69, 0x01])
+	cpu.a = 0x99
+	cpu.set_flag(CPU.FLAG_D, true)
+	cpu.step()
+	check("decimal wrap", cpu.a, 0x00)
+	check("decimal wrap C", cpu.get_flag(CPU.FLAG_C), true)
+	check("decimal wrap Z quirk", cpu.get_flag(CPU.FLAG_Z), false)
+	

@@ -314,7 +314,7 @@ func step() -> int:
 		0x75: _adc(addr_zpx(), 4)
 		0x6D: _adc(addr_abs(), 4)
 		0x7D: _adc(addr_absx(), 4)
-		0x79: _adc(addr_indx(), 4)
+		0x79: _adc(addr_absy(), 4)
 		0x61: _adc(addr_indx(), 6)
 		0x71: _adc(addr_indy(), 5)
 		## SBC
@@ -322,7 +322,7 @@ func step() -> int:
 		0xE5: _sbc(addr_zp(), 3)
 		0xF5: _sbc(addr_zpx(), 4)
 		0xED: _sbc(addr_abs(), 4)
-		0xFD: _sbc(addr_indx(), 4)
+		0xFD: _sbc(addr_absx(), 4)
 		0xF9: _sbc(addr_absy(), 4)
 		0xE1: _sbc(addr_indx(), 6)
 		0xF1: _sbc(addr_indy(), 5)
@@ -467,12 +467,18 @@ func _dec(value: int) -> int:
 ## Arithmetic
 func _adc(address: int, base_cycles: int) -> void:
 	var value := _read_operand(address)
-	_add_binary(value)
+	if get_flag(FLAG_D):
+		_add_decimal(value)
+	else:
+		_add_binary(value)
 	cycles += base_cycles
 
 func _sbc(address: int, base_cyles: int) -> void:
 	var value := _read_operand(address)
-	_add_binary(value ^ 0xFF)
+	if get_flag(FLAG_D):
+		_subtract_decimal(value)
+	else:
+		_add_binary(value ^ 0xFF)
 	cycles += base_cyles
 
 func _add_binary(value: int) -> void:
@@ -480,4 +486,32 @@ func _add_binary(value: int) -> void:
 	set_flag(FLAG_C, sum > 0xFF)
 	set_flag(FLAG_V, (~(a ^ value) & (a ^ sum) & 0x80) != 0)
 	a = _set_nz(sum & 0xFF)
+	
+func _add_decimal(value: int) -> void:
+	var carry_in := p & FLAG_C
+	var binary := (a + value + carry_in) & 0xFF
+	var low := (a & 0x0F) + (value & 0x0F) + carry_in
+	if low > 0x09:
+		low = ((low + 0x06) & 0x0F) + 0x10
+	var sum := (a & 0xF0) + (value & 0xF0) + low
+	## NMOS quirk
+	set_flag(FLAG_Z, binary == 0)
+	set_flag(FLAG_N, (sum & 0x80) != 0)
+	set_flag(FLAG_V, (~(a ^ value) & (a ^ sum) & 0x80) != 0)
+	if sum >= 0xA0:
+		sum += 0x60
+	set_flag(FLAG_C, sum > 0xFF)
+	a = sum & 0xFF
+
+func _subtract_decimal(value: int) -> void:
+	var old_a := a
+	var borrow := 1 - (p & FLAG_C)
+	_add_binary(value ^ 0xFF)
+	var low := (old_a & 0x0F) - (value & 0x0F) - borrow
+	if low < 0:
+		low = ((low - 0x06) & 0x0F) - 0x10
+	var result := (old_a & 0xF0) - (value & 0xF0) + low
+	if result < 0:
+		result -= 0x60
+	a = result & 0xFF
 	
