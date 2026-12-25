@@ -162,7 +162,7 @@ func step() -> int:
 		## STX, STY
 		0x86: _store(addr_zp(), x, 3)
 		0x96: _store(addr_zpy(), x, 4)
-		0x8E: _store(addr_zp(), x, 4)
+		0x8E: _store(addr_abs(), x, 4)
 		0x84: _store(addr_zp(), y, 3)
 		0x94: _store(addr_zpx(), y, 4)
 		0x8C: _store(addr_abs(), y, 4)

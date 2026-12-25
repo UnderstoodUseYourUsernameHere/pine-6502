@@ -9,6 +9,7 @@ func _ready() -> void:
 	test_reset()
 	test_load_store()
 	test_control_flow()
+	test_copy_loop()
 	test_addressing()
 	print ("%d passed, %d failed" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
@@ -117,3 +118,24 @@ func test_control_flow() -> void:
 	check("php sets B", cpu.peek(0x01FD), 0x34)
 	cpu.step()
 	check("plp drops B", cpu.p, 0x24)
+
+func test_copy_loop() -> void:
+	var cpu := make_cpu([
+		0xA2, 0x00,  ## 0600, LDX #0100
+		0xBD, 0x11, 0x06, ## 0602 loop: LDA text,X
+		0xF0, 0x07, ## 0605  BEQ done
+		0x9D, 0x00, 0x02, ## 0607  STA $0200,X
+		0xE8, ## 060A  INX
+		0x4C, 0x02, 0x06, ## 060B  JMP loop
+		0x4C, 0x0E, 0x06, ## 060E done: JMP done
+		0x50, 0x49, 0x4E, 0x45, 0x00, ## 0611 text: "PINE", 0
+	])
+	for i in 100:
+		if cpu.pc == 0x060E:
+			break
+		cpu.step()
+	check("reached trap", cpu.pc, 0x060E)
+	check("copied text", cpu.memory.slice(0x0200, 0x0204).get_string_from_ascii(), "PINE")
+	check("x is length", cpu.x, 4)
+	check("Z from terminator", cpu.get_flag(CPU.FLAG_Z), true)
+	check("loop cycles", cpu.cycles, 73)
