@@ -265,7 +265,49 @@ func step() -> int:
 		## BIt
 		0x24: _bit(addr_zp(), 3)
 		0x2C: _bit(addr_abs(), 4)
-		
+		## Shifts on A
+		0x0A:
+			a = _asl(a)
+			cycles += 2
+		0x4A: 
+			a = _lsr(a)
+			cycles += 2
+		0x2A:
+			a = _rol(a)
+			cycles += 2
+		0x6A:
+			a = _ror(a)
+			cycles += 2
+		## ASL
+		0x06: _modify(addr_zp(), _asl, 5)
+		0x16: _modify(addr_zpx(), _asl, 6)
+		0x0E: _modify(addr_abs(), _asl, 6)
+		0x1E: _modify(addr_absx(), _asl, 7)
+		## LSR
+		0x46: _modify(addr_zp(), _lsr, 5)
+		0x56: _modify(addr_zpx(), _lsr, 6)
+		0x4E: _modify(addr_abs(), _lsr, 6)
+		0x5E: _modify(addr_absx(), _lsr, 7)
+		## ROL
+		0x26: _modify(addr_zp(), _rol, 5)
+		0x36: _modify(addr_zpx(), _rol, 6)
+		0x2E: _modify(addr_abs(), _rol, 6)
+		0x3E: _modify(addr_absx(), _rol, 7)
+		## ROR
+		0x66: _modify(addr_zp(), _ror, 5)
+		0x76: _modify(addr_zpx(), _ror, 6)
+		0x6E: _modify(addr_abs(), _ror, 6)
+		0x7E: _modify(addr_absx(), _ror, 7)
+		## INC
+		0xE6: _modify(addr_zp(), _inc, 5)
+		0xF6: _modify(addr_zpx(), _inc, 6)
+		0xEE: _modify(addr_abs(), _inc, 6)
+		0xFE: _modify(addr_absx(), _inc, 7)
+		## DEC
+		0xC6: _modify(addr_zp(), _dec, 5)
+		0xD6: _modify(addr_zpx(), _dec, 6)
+		0xCE: _modify(addr_abs(), _dec, 6)
+		0xDE: _modify(addr_absx(), _dec, 7)
 		_:
 			jammed = true
 			pc = start_pc
@@ -373,3 +415,33 @@ func _bit(address: int, base_cyles: int) -> void:
 	set_flag(FLAG_N, (value & 0x80) != 0)
 	set_flag(FLAG_V, (value & 0x40) != 0)
 	cycles += base_cyles
+
+## Read modify write
+func _modify(address: int, operation: Callable, base_cycles: int) -> void:
+	write(address, operation.call(read(address)))
+	cycles += base_cycles
+
+func _asl(value: int) -> int:
+	set_flag(FLAG_C, (value & 0x80) != 0)
+	return _set_nz((value << 1) & 0xFF)
+
+func _lsr(value: int) -> int:
+	set_flag(FLAG_C, (value & 0x01) != 0)
+	return _set_nz(value >> 1)
+
+func _rol(value: int) -> int:
+	var carry_in := p & FLAG_C
+	set_flag(FLAG_C, (value & 0x80) != 0)
+	return _set_nz(((value << 1) | carry_in) & 0xFF)
+
+func _ror(value: int) -> int:
+	var carry_in := p & FLAG_C
+	set_flag(FLAG_C, (value & 0x01) != 0)
+	return _set_nz((value >> 1) | (carry_in << 7))
+
+func _inc(value: int) -> int:
+	return _set_nz((value + 1) & 0xFF)
+
+func _dec(value: int) -> int:
+	return _set_nz((value - 1) & 0xFF)
+	

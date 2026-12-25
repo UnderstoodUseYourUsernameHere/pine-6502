@@ -9,6 +9,7 @@ func _ready() -> void:
 	test_reset()
 	test_load_store()
 	test_control_flow()
+	test_shifting()
 	test_logic()
 	test_copy_loop()
 	test_addressing()
@@ -160,7 +161,7 @@ func test_logic() -> void:
 	cpu.write(0x0010, 0xC0)
 	check("bit cost", cpu.step(), 3)
 	check("bit Z", cpu.get_flag(CPU.FLAG_Z), true)
-	check("bit N", cpu.get_flag(CPU.FLAG_V), true)
+	check("bit N", cpu.get_flag(CPU.FLAG_N), true)
 	check("bit V", cpu.get_flag(CPU.FLAG_V), true)
 	check("bit keeps a", cpu.a, 0x01)
 	
@@ -168,3 +169,35 @@ func test_logic() -> void:
 	cpu = make_cpu([0x3D, 0xFF, 0x02])
 	cpu.x = 1
 	check("and page cross cost", cpu.step(), 5)
+
+func check_shift(label: String, opcode: int, value: int, carry: bool, expected: int) -> void:
+	var cpu := make_cpu([opcode])
+	cpu.a = value
+	cpu.set_flag(CPU.FLAG_C, carry)
+	cpu.step()
+	check(label, cpu.a, expected)
+	check(label + " C", cpu.get_flag(CPU.FLAG_C), true)
+	check(label + " Z", cpu.get_flag(CPU.FLAG_Z), expected == 0)
+	check(label + " N", cpu.get_flag(CPU.FLAG_N), expected >= 0x80)
+
+func test_shifting() -> void:
+	check_shift("asl", 0x0A, 0x81, true, 0x02)
+	check_shift("lsr", 0x4A, 0x01, true, 0x00)
+	check_shift("rol", 0x2A, 0x80, true, 0x01)
+	check_shift("ror", 0x6A, 0x01, true, 0x80)
+	
+	## ASL $10, INC $11
+	var cpu := make_cpu([0x06, 0x10, 0xE6, 0x11])
+	cpu.load_bytes(0x0010, PackedByteArray([0x40, 0xFF]))
+	check("asl zp cost", cpu.step(), 5)
+	check("asl zp", cpu.peek(0x0010), 0x80)
+	cpu.set_flag(CPU.FLAG_C, true)
+	cpu.step()
+	check("inc wraps", cpu.peek(0x0011), 0x00)
+	check("inc sets Z", cpu.get_flag(CPU.FLAG_Z), true)
+	check("inc keeps C", cpu.get_flag(CPU.FLAG_C), true)
+	
+	## DEC $0200,X
+	cpu = make_cpu([0xDE, 0x00, 0x02])
+	check("dec absx cost", cpu.step(), 7)
+	check("dec wraps", cpu.peek(0x0200), 0xFF)
