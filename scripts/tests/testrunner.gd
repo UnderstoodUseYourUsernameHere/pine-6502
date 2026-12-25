@@ -10,6 +10,7 @@ func _ready() -> void:
 	test_load_store()
 	test_control_flow()
 	test_shifting()
+	test_arithmetic()
 	test_logic()
 	test_copy_loop()
 	test_addressing()
@@ -201,3 +202,20 @@ func test_shifting() -> void:
 	cpu = make_cpu([0xDE, 0x00, 0x02])
 	check("dec absx cost", cpu.step(), 7)
 	check("dec wraps", cpu.peek(0x0200), 0xFF)
+
+func check_math(label: String, opcode: int, a: int, value: int, carry: bool, result: int, carry_out: bool, overflow: bool) -> void:
+	var cpu := make_cpu([opcode, value])
+	cpu.a = a
+	cpu.set_flag(CPU.FLAG_C, carry)
+	cpu.step()
+	check(label, cpu.a, result)
+	check(label + " C", cpu.get_flag(CPU.FLAG_C), carry_out)
+	check(label + " V", cpu.get_flag(CPU.FLAG_V), overflow)
+
+func test_arithmetic() -> void:
+	check_math("adc carry in", 0x69, 0x01, 0x01, true, 0x03, false, false)
+	check_math("adc overflow", 0x69, 0x50, 0x50, false, 0xA0, false, true)
+	check_math("adc carry out", 0x69, 0xFF, 0x01, false, 0x00, true, false)
+	check_math("sbc", 0xE9, 0x05, 0x03, true, 0x02, true, false)
+	check_math("sbc borrow", 0xE9, 0x03, 0x05, true, 0xFE, false, false)
+	check_math("sbc overflow", 0xE9, 0x50, 0xB0, true, 0xA0, false, true)
