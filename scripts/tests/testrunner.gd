@@ -11,10 +11,12 @@ func _ready() -> void:
 	test_control_flow()
 	test_shifting()
 	test_arithmetic()
+	test_addressing()
+	test_interrupts()
+	test_opcode_count()
 	test_decimal()
 	test_logic()
 	test_copy_loop()
-	test_addressing()
 	print ("%d passed, %d failed" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
 
@@ -260,3 +262,38 @@ func test_decimal() -> void:
 	check("decimal wrap C", cpu.get_flag(CPU.FLAG_C), true)
 	check("decimal wrap Z quirk", cpu.get_flag(CPU.FLAG_Z), false)
 	
+func make_interrupt_cpu() -> CPU:
+	var cpu := make_cpu([0x00])
+	## Vectors: nmi $0800, reset $0800, IRQ $0700
+	cpu.load_bytes(0xFFFA, PackedByteArray([0x00, 0x08, 0x00, 0x06, 0x00, 0x07]))
+	cpu.write(0x0700, 0x40) ## Rti
+	cpu.p = CPU.FLAG_U
+	return cpu
+
+func test_interrupts() -> void:
+	var cpu := make_interrupt_cpu()
+	check("brk cost", cpu.step(), 7)
+	check("brk vector", cpu.pc, 0x0700)
+	check("brk pushes B", cpu.peek(0x01FB), 0x30)
+	check("brk sets I", cpu.get_flag(CPU.FLAG_I), true)
+	check("rti cost", cpu.step(), 6)
+	check("rti pc", cpu.pc, 0x0602)
+	check("rti p", cpu.p, 0x20)
+	check("rti stack", cpu.sp, 0xFD)
+	
+	cpu = make_interrupt_cpu()
+	check("irq cost", cpu.irq(), 7)
+	check("irq vector", cpu.pc, 0x0700)
+	check("irq pushes B clear", cpu.peek(0x01FB), 0x20)
+	check("irq masked", cpu.irq(), 0)
+	check("nmi ignores I", cpu.nmi(), 7)
+	check("nmi vector", cpu.pc, 0x0800)
+
+func test_opcode_count() -> void:
+	var supported := 0
+	for opcode in 256:
+		var cpu := make_cpu([opcode])
+		cpu.step()
+		if not cpu.jammed:
+			supported += 1
+	check("official opcodes", supported, 151)

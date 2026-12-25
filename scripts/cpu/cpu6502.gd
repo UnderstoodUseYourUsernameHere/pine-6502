@@ -11,6 +11,8 @@ const FLAG_V := 0x40
 const FLAG_N := 0x80
 
 const RESET_VECTOR := 0xFFFc
+const NMI_VECTOR := 0xFFFA
+const IRQ_VECTOR := 0xFFFE
 
 var a := 0
 var x := 0
@@ -326,7 +328,11 @@ func step() -> int:
 		0xF9: _sbc(addr_absy(), 4)
 		0xE1: _sbc(addr_indx(), 6)
 		0xF1: _sbc(addr_indy(), 5)
-		
+		## Interrupts
+		0x00:
+			pc = (pc + 1) & 0xFFFF
+			_interrupt(IRQ_VECTOR, true)
+		0x40: _rti()
 		_:
 			jammed = true
 			pc = start_pc
@@ -515,3 +521,32 @@ func _subtract_decimal(value: int) -> void:
 		result -= 0x60
 	a = result & 0xFF
 	
+## Interrupts
+func irq() -> int:
+	if jammed or get_flag(FLAG_I):
+		return 0
+	return _interrupt(IRQ_VECTOR, false)
+
+func nmi() -> int:
+	if jammed:
+		return 0
+	return _interrupt(NMI_VECTOR, false)
+
+func _interrupt(vector: int, from_brk: bool) -> int:
+	_push(pc >> 8)
+	_push(pc & 0xFF)
+	var status := (p | FLAG_U) & ~FLAG_B
+	if from_brk:
+		status |= FLAG_B
+	_push(status)
+	set_flag(FLAG_I, true)
+	pc = read16(vector)
+	cycles += 7
+	return 7
+
+func _rti() -> void:
+	p = (_pull() | FLAG_U) & ~FLAG_B
+	var lo := _pull()
+	var hi := _pull()
+	pc = lo | (hi << 8)
+	cycles += 6
