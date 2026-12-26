@@ -12,6 +12,7 @@ func _ready() -> void:
 	test_shifting()
 	test_arithmetic()
 	test_addressing()
+	test_expressions()
 	test_interrupts()
 	test_opcode_table()
 	test_opcode_count()
@@ -315,3 +316,24 @@ func test_opcode_table() -> void:
 				print("Wrong size: %s %s" % [op, mode])
 	check("table opcodes", seen.size(), 151)
 	check("table sizes match cpu", wrong_sizes, 0)
+
+func check_eval(label: String, text: String, expected: int) -> void:
+	var assembler := Assembler.new()
+	assembler._result.symbols["TREE"]= 0x1234
+	check(label, assembler._eval(assembler.tokenize(text)), expected)
+	check(label + " is clean", assembler._problem + assembler._missing, "")
+
+func test_expressions() -> void:
+	var assembler := Assembler.new()
+	var tokens := assembler.tokenize("loop : LDA ($10),Y ; comment")
+	check("tokens", " ".join(tokens), "loop : LDA ( $10 ) , Y")
+	check_eval("hex", "$FF", 255)
+	check_eval("binary", "%1010", 10)
+	check_eval("math", "10 + 5 - 3", 12)
+	check_eval("negative", "-1", -1)
+	check_eval("low byte", "<TREE", 0x34)
+	check_eval("high byte", ">TREE+$100", 0x13)
+	assembler._eval(assembler.tokenize("1 +"))
+	check("dangling plus", assembler._problem, "Expected a value")
+	assembler._eval(assembler.tokenize("NOPE"))
+	check("missing name", assembler._missing, "NOPE")
