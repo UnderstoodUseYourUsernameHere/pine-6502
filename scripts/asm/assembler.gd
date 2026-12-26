@@ -100,3 +100,154 @@ func _value(expr: PackedStringArray) -> int: ## Like eval but fails are errors
 	elif _missing != "":
 		_error("Unknown name '%s'" % _missing)
 	return value
+
+
+## Assembly
+const SHAPE_MODES := {
+	"none": ["imp", "acc"],
+	"acc": ["acc"],
+	"imm": ["imm"],
+	"mem": ["zp", "abs", "rel"],
+	"memx": ["zpx", "absx"],
+	"memy": ["zpy", "absy"],
+	"ind": ["ind"],
+	"indx": ["indx"],
+	"indy": ["indy"]
+}
+
+func assemble(source: String) -> Result:
+	_result = Result.new()
+	_statements.clear()
+	_pc = DEFAULT_ORIGIN
+	_line = 0
+	for text in source.split("\n"):
+		_line += 1
+		_first_pass(tokenize(text))
+	if _result.ok():
+		for statement in _statements:
+			_line = statement.line
+			_second_pass(statement)
+	return _result
+
+## Pass 1: define names pick modes and assign addresses
+func _first_pass(tokens: PackedStringArray) -> void:
+	if tokens.size() >= 2 and tokens[1] == "=":
+		_define(tokens[0], _value(tokens.slice(2)))
+		return
+	if tokens.size() >= 2 and tokens[1] == ":":
+		_define(tokens[0], _pc)
+		tokens = tokens.slice(2)
+	if tokens.is_empty():
+		return
+	
+	var statement := Statement.new()
+	statement.line = _line
+	statement.address = _pc
+	statement.op = tokens[0].to_upper()
+	var args := tokens.slice(1)
+	if Opcodes.TABLE.has(statement.op):
+		_layout_instruction(statement, args)
+	else:
+		_error("Unknown instruction '%s'" % tokens[0])
+
+func _define(symbol: String, value: int) -> void:
+	var upper := symbol.to_upper()
+	if not symbol.is_valid_ascii_identifier():
+		_error("'%s' isnt a valid name" % symbol)
+	elif Opcodes.TABLE.has(upper) or upper in ["A", "X", "Y"]:
+		_error("'%s' is reserved" % symbol)
+	elif _result.symbols.has(symbol):
+		_error("'%s' is already defined" % symbol)
+	else: 
+		_result.symbols[symbol] = value
+
+func _layout_instruction(statement: Statement, args: PackedStringArray) -> void:
+	var shape := _parse_operand(statement, args)
+	statement.mode = _choose_mode(statement, shape)
+	if statement.mode == "":
+		_error("%s cant use that kind of operand" % statement.op)
+		return
+	_reserve(statement, Opcodes.SIZES[statement.mode])
+
+func _reserve(statement: Statement, size: int) -> void:
+	if _pc + size > 0x10000:
+		_error("Program runs past $FFFF")
+		return
+	_statements.append(statement)
+	_pc += size
+
+## stores operand expressionand returns the shape
+func _parse_operand(statement: Statement, args: PackedStringArray) -> String:
+	var count := args.size()
+	if count == 0:
+		return "none"
+	if count == 1 and args[0].to_upper() == "A":
+		return "acc"
+	if args[0] == "#":
+		statement.expr = args.slice(1)
+		return "imm"
+	
+	var ending := "".join(args.slice(maxi(count - 3, 0))).to_upper()
+	if args[0] == "(":
+		if ending == ",X)":
+			statement.expr = args.slice(1, count - 3)
+			return "indx"
+		if ending == "),Y":
+			statement.expr = args.slice(1, count - 3)
+			return "indy"
+		if ending.ends_with(")"):
+			statement.expr = args.slice(1, count - 1)
+			return "ind"
+	if ending.ends_with(",X"):
+		statement.expr = args.slice(0, count - 2)
+		return "memx"
+	if ending.ends_with(",Y"):
+		statement.expr = args.slice(0, count - 2)
+		return "memy"
+	statement.expr = args
+	return "mem"
+
+func _choose_mode(statement: Statement, shape: String) -> String:
+	var available: Dictionary = Opcodes.TABLE[statement.op]
+	var options: Array[String] = []
+	for mode: String in SHAPE_MODES[shape]:
+		if available.has(mode):
+			options.append(mode)
+	if options.is_empty():
+		return ""
+	if options.size() == 1:
+		return options[0]
+	var value := _eval(statement.expr)
+	var fits := _missing == "" and value >= 0 and value <= 0xFF
+	return options[0] if fits else options[1]
+
+## Pass 2: write bytes since every frame is known
+func _second_pass(statement: Statement) -> void:
+	var address := statement.address
+	_result.line_at[address] = statement.line
+	_emit(address, Opcodes.TABLE[statement.op][statement.mode])
+	var size: int = Opcodes.SIZES[statement.mode]
+	if size == 1:
+		return
+	var value := _value(statement.expr)
+	if statement.mode == "rel":
+		var offset := value - (address + 2)
+		if offset < -128 or offset > 127:
+			_error("Branch target is too far away (%d bytes)" % offset)
+		_emit(address + 1, offset)
+	else:
+		_emit_value(address + 1, value, size -1, statement.mode == "imm")
+
+func _emit_value(address: int, value: int, width: int, allow_negative: bool) -> void:
+	var highest := 0xFF if width == 1 else 0xFFFF
+	var lowest := -128 if allow_negative else 0
+	if value < lowest or value > highest:
+		_error("%d doesnt fit in %d byte(s)" % [value, width])
+	_emit(address, value)
+	if width == 2:
+		_emit(address + 1, value >> 8)
+
+func _emit(address: int, value: int) -> void:
+	if _result.bytes.has(address):
+		_error("Address $%04X is already used" % address)
+	_result.bytes[address] = value & 0xFF

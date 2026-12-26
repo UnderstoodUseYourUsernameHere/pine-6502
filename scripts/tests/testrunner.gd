@@ -16,6 +16,7 @@ func _ready() -> void:
 	test_interrupts()
 	test_opcode_table()
 	test_opcode_count()
+	test_assembler()
 	test_decimal()
 	test_logic()
 	test_copy_loop()
@@ -337,3 +338,44 @@ func test_expressions() -> void:
 	check("dangling plus", assembler._problem, "Expected a value")
 	assembler._eval(assembler.tokenize("NOPE"))
 	check("missing name", assembler._missing, "NOPE")
+
+func check_asm(label: String, source: String, expected: Array) -> void:
+	var result := Assembler.new().assemble(source)
+	check(label + " errors", result.errors.size(), 0)
+	check(label, result.to_bytes(), PackedByteArray(expected))
+
+func check_asm_error(label: String, source: String, line: int, message: String) -> void:
+	var result := Assembler.new().assemble(source)
+	check(label + " count", result.errors.size(), 1)
+	if result.errors.size() == 1:
+		check(label + " line", result.errors[0]["line"], line)
+		check(label, result.errors[0]["message"], message)
+
+const DRIVE_EAST := """
+MOVE = $4000
+STATUS = $4002
+loop: LDA #1
+      STA MOVE
+	  LDA STATUS
+	  BPL loop
+	  BRK
+"""
+
+func test_assembler() -> void:
+	check_asm("sample", DRIVE_EAST, [0xA9, 0x01, 0x8D, 0x00, 0x40, 0xAD, 0x02, 0x40, 0x10, 0xF6, 0x00])
+	check_asm("zero page", "lda $10\nsta $10,x\nldx $10,y", [0xA5, 0x10, 0x95, 0x10, 0xB6, 0x10])
+	check_asm("absolute", "LDA $1234\nLDA $10,Y", [0xAD, 0x34, 0x12, 0xB9, 0x10, 0x00])
+	check_asm("indirect", "LDA ($10,X)\nLDA ($10),Y\nJMP ($1234)", [0xA1, 0x10, 0xB1, 0x10, 0x6C, 0x34, 0x12])
+	check_asm("accumulator", "ASL A\nASL", [0x0A, 0x0A])
+	check_asm("forward label", "JMP end\nNOP\nend: RTS", [0x4C, 0x04, 0x06, 0xEA, 0x60])
+	check_asm("negative immediate", "LDA #-1", [0xA9, 0xFF])
+	
+	var result := Assembler.new().assemble(DRIVE_EAST)
+	check("line map", result.line_at[0x0602], 5)
+	
+	check_asm_error("bad instruction", "NOP\nLDQ #1", 2, "Unknown instruction 'LDQ'")
+	check_asm_error("bad operand", "STA #1", 1, "STA cant use that kind of operand")
+	check_asm_error("unknown name", "JMP nowhere", 1, "Unknown name 'nowhere'")
+	check_asm_error("duplicate", "a1: NOP\na1: NOP", 2, "'a1' is already defined")
+	check_asm_error("too big", "LDA #256", 1, "256 doesnt fit in 1 byte(s)")
+	check_asm_error("far branch", "BNE $0700", 1, "Branch target is too far away (254 bytes)")
