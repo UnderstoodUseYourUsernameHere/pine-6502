@@ -1,6 +1,8 @@
 [gd_scene format=3 uid="uid://c26nvbob0s6k"]
 
 [ext_resource type="FontFile" uid="uid://b5glillfg3jf7" path="res://assets/fonts/IBM_Plex_Mono/IBMPlexMono-Bold.ttf" id="1_o5qli"]
+[ext_resource type="PackedScene" uid="uid://ck4qihu2kfs88" path="res://scenes/farm_view.tscn" id="2_0wfyh"]
+[ext_resource type="Script" uid="uid://dynnv8dhukaep" path="res://scripts/main.gd" id="2_sugp2"]
 
 [sub_resource type="Theme" id="Theme_wen4y"]
 default_font = ExtResource("1_o5qli")
@@ -13,15 +15,19 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme = SubResource("Theme_wen4y")
+script = ExtResource("2_sugp2")
 
-[node name="BootLabel" type="Label" parent="." unique_id=509504658]
+[node name="StatusLabel" type="Label" parent="." unique_id=509504658]
 layout_mode = 1
-anchors_preset = 15
+anchors_preset = 10
 anchor_right = 1.0
-anchor_bottom = 1.0
+offset_bottom = 30.0
 grow_horizontal = 2
-grow_vertical = 2
 theme_override_font_sizes/font_size = 22
 text = "PINE-6502 Booting..."
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="FarmView" parent="." unique_id=447254391 instance=ExtResource("2_0wfyh")]
+position = Vector2(320, 140)
+scale = Vector2(4, 4)

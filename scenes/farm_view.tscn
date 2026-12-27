@@ -1,0 +1,12 @@
+[gd_scene format=3 uid="uid://ck4qihu2kfs88"]
+
+[ext_resource type="Script" uid="uid://cicc4nfkot4w7" path="res://scripts/farm/farm_view.gd" id="1_034xm"]
+
+[node name="FarmView" type="Node2D" unique_id=447254391]
+texture_filter = 1
+script = ExtResource("1_034xm")
+
+[node name="Tiles" type="TileMapLayer" parent="." unique_id=639809282]
+
+[node name="Drone" type="Sprite2D" parent="." unique_id=1262324351]
+centered = false
