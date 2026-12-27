@@ -16,6 +16,7 @@ func _ready() -> void:
 	test_directives()
 	test_interrupts()
 	test_opcode_table()
+	test_drone_computer()
 	test_farm()
 	test_opcode_count()
 	test_assembler()
@@ -438,3 +439,71 @@ func test_farm() -> void:
 	check("delivered", farm.delivered, 1)
 	check("cargo emptied", farm.cargo, 0)
 	check("outside is rock", farm.get_tile(Vector2i(-1, 0)), Farm.Tile.ROCK)
+
+const FARM_ROW := """
+MOVE    = $4000
+ACT     = $4001
+STATUS  = $4002
+HERE    = $4003
+SAPLING = 2 
+
+sow:   LDA #1 ; clear
+       STA ACT
+       LDA #2 ; clear
+       STA ACT
+       LDA #1 ; east
+       STA MOVE
+       LDA STATUS
+       BPL sow
+reap:  LDA HERE
+       CMP #SAPLING
+       BEQ reap  ; wait for it to grow
+       LDA #3    ; chop
+       STA ACT
+       LDA #3    ; west
+       STA MOVE
+       LDA STATUS
+       BPL reap
+       LDA #5    ; deliver
+       STA ACT
+       BRK
+""" ## assembly indenting stuff
+
+func make_computer(source: String, rows: Array) -> DroneComputer:
+	var farm := Farm.new()
+	farm.load_map(rows, Vector2i(0, 0))
+	var computer := DroneComputer.new(farm)
+	computer.load_program(Assembler.new().assemble(source))
+	return computer
+
+func test_drone_computer() -> void:
+	var computer := make_computer(DRIVE_EAST, ["...#"])
+	computer.tick()
+	check("command stalls cpu", computer.busy_ticks, 5)
+	check("stalled after sta", computer.pc, 0x0605)
+	for i in 5:
+		computer.tick()
+	check("stall ends", computer.busy_ticks, 0)
+	check("cpu waited", computer.pc, 0x0605)
+	for i in 100:
+		computer.tick()
+	check("drove to the rock", computer.farm.drone, Vector2i(2,0))
+	check("status failed", computer.peek(0x4002), 0x80)
+	check("scan east", computer.peek(0x4005), Farm.Tile.ROCK)
+	check("brk halts", computer.halted, true)
+	
+	computer = make_computer("loop: JMP loop", ["."])
+	for i in 10:
+		computer.tick()
+	check("infinite loop is bounded", computer.cycles, 1002)
+	check("infinite loop still running", computer.is_running(), true)
+	
+	computer = make_computer(".byte $02", ["."])
+	computer.tick()
+	check("bad opcode stops", computer.is_running(), false)
+	
+	computer = make_computer(FARM_ROW, ["D****"])
+	for i in 2000:
+		computer.tick()
+	check("farm program halts", computer.halted, true)
+	check("farm program delivers", computer.farm.delivered, 4)
