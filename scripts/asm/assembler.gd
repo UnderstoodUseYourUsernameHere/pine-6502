@@ -145,7 +145,9 @@ func _first_pass(tokens: PackedStringArray) -> void:
 	statement.address = _pc
 	statement.op = tokens[0].to_upper()
 	var args := tokens.slice(1)
-	if Opcodes.TABLE.has(statement.op):
+	if statement.op.begins_with("."):
+		_layout_directive(statement, args)
+	elif Opcodes.TABLE.has(statement.op):
 		_layout_instruction(statement, args)
 	else:
 		_error("Unknown instruction '%s'" % tokens[0])
@@ -223,6 +225,9 @@ func _choose_mode(statement: Statement, shape: String) -> String:
 
 ## Pass 2: write bytes since every frame is known
 func _second_pass(statement: Statement) -> void:
+	if statement.op.begins_with("."):
+		_emit_data(statement)
+		return
 	var address := statement.address
 	_result.line_at[address] = statement.line
 	_emit(address, Opcodes.TABLE[statement.op][statement.mode])
@@ -251,3 +256,37 @@ func _emit(address: int, value: int) -> void:
 	if _result.bytes.has(address):
 		_error("Address $%04X is already used" % address)
 	_result.bytes[address] = value & 0xFF
+
+## Directives
+func _layout_directive(statement: Statement, args: PackedStringArray) -> void:
+	statement.expr = args
+	if statement.op == ".ORG":
+		var origin := _value(args)
+		if origin < 0 or origin > 0xFFFF:
+			_error(".org needs an address from $0000 to $FFFF")
+		else:
+			_pc = origin
+	elif statement.op == ".BYTE" or statement.op == ".WORD":
+		var width := 1 if statement.op == ".BYTE" else 2
+		_reserve(statement, _split_commas(args).size() * width)
+	else:
+		_error("Unknown directive '%s'" % statement.op.to_lower())
+
+func _emit_data(statement: Statement) -> void:
+	var width := 1 if statement.op == ".BYTE" else 2
+	var address := statement.address
+	for item: PackedStringArray in _split_commas(statement.expr):
+		_emit_value(address, _value(item), width, width == 1)
+		address += width
+
+func _split_commas(args: PackedStringArray) -> Array[PackedStringArray]:
+	var items: Array[PackedStringArray] = []
+	var item := PackedStringArray()
+	for token in args:
+		if token == ",":
+			items.append(item)
+			item = PackedStringArray()
+		else:
+			item.append(token)
+	items.append(item)
+	return items

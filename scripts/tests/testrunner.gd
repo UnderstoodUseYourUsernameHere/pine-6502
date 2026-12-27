@@ -13,6 +13,7 @@ func _ready() -> void:
 	test_arithmetic()
 	test_addressing()
 	test_expressions()
+	test_directives()
 	test_interrupts()
 	test_opcode_table()
 	test_opcode_count()
@@ -379,3 +380,34 @@ func test_assembler() -> void:
 	check_asm_error("duplicate", "a1: NOP\na1: NOP", 2, "'a1' is already defined")
 	check_asm_error("too big", "LDA #256", 1, "256 doesnt fit in 1 byte(s)")
 	check_asm_error("far branch", "BNE $0700", 1, "Branch target is too far away (254 bytes)")
+
+func test_directives() -> void:
+	check_asm("byte", ".byte 1, $FF, -1, <$1234", [0x01, 0xFF, 0xFF, 0x34])
+	check_asm("word", "start: .word $1234, start", [0x34, 0x12, 0x00, 0x06])
+	check_asm_error("empty byte", ".byte 1,", 1, "Expected a value")
+	check_asm_error("bad directive", ".wat 1", 1, "Unknown directive '.wat'")
+	check_asm_error("overlap", "NOP\n.org $0600\nNOP", 3, "Address $0600 is already used")
+	
+	## Assemble a copy of the table and run it on the CPU
+	var result := Assembler.new().assemble("""
+		LDX #0
+loop:	LDA table,X
+		STA $0200,X
+		INX
+		CPX #3
+		BNE loop
+done:	JMP done
+		.org $0700
+table:	.byte 7, 8, 9
+""")  ## i took the time to properly "indent" this or whatever, it looks nice
+
+	check("table program errors", result.errors.size(), 0)
+	check("org moves labels", result.symbols["table"], 0x0700)
+	var cpu := make_cpu([])
+	for address: int in result.bytes:
+		cpu.write(address, result.bytes[address])
+	for i in 50:
+		cpu.step()
+	check("table program output", cpu.memory.slice(0x0200, 0x0203), PackedByteArray([7, 8, 9]))
+	check("table program trap", cpu.pc, result.symbols["done"])
+	
