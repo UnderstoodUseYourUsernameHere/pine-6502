@@ -83,37 +83,40 @@ func _ready() -> void:
 	mem_label.add_theme_font_override("font", mono)
 	mem_label.add_theme_font_size_override("font_size", 13)
 	
-	var progream := Assembler.new().assemble(code_editor.text)
-	if not progream.ok():
-		var error := progream.errors[0]
-		error_label.text = "Line %d: %s" % [error["line"], error["message"]]
-		set_process(false)
-		return
+	speed_select.add_item("1x (20 t/s)", 20)
+	speed_select.add_item("4x (80 t/s)", 80)
+	speed_select.add_item("10x (200 t/s)", 200)
+	speed_select.add_item("Max (1000 t/s)", 1000)
 	
-	var farm := Farm.new()
-	farm.load_map(DEMO_MAP, Vector2i(0, 2))
-	_computer = DroneComputer.new(farm)
-	_computer.load_program(progream)
+	run_button.pressed.connect(_on_run_pressed)
+	stop_button.pressed.connect(_on_stop_pressed)
+	step_button.pressed.connect(_on_step_pressed)
+	reset_button.pressed.connect(_on_reset_pressed)
+	speed_select.item_selected.connect(_on_speed_selected)
 	code_editor.text_changed.connect(_on_code_changed)
+	_reset_simulation()
+
 
 func _process(delta: float) -> void:
 	if _check_timer > 0.0:
 		_check_timer -= delta
 		if _check_timer <= 0.0:
 			_assemble_editor()
-			
-	_tick_time += delta * ticks_per_second
-	for i in mini(int(_tick_time), MAX_TICKS_PER_FRAME):
-		_computer.tick()
-	_tick_time = fmod(_tick_time, 1.0)
-	farm_view.show_state(_computer, _tick_time)
 	
-	var state := "RUNNING"
-	if _computer.jammed:
-		state = "BAD OPCODE"
-	elif _computer.halted:
-		state = "HALTED"
-	status_label.text = "%s   Tick %d   Cargo %d   Delivered %d" % [state, _computer.ticks, _computer.farm.cargo, _computer.farm.delivered]
+	if _computer == null:
+		return
+	
+	if _running and _computer.is_running():
+		_tick_time += delta * ticks_per_second
+		for i in mini(int(_tick_time), MAX_TICKS_PER_FRAME):
+			_computer.tick()
+		_tick_time = fmod(_tick_time, 1.0)
+		if not _computer.is_running():
+			_running = false
+	else:
+		_tick_time = 0.0
+	farm_view.show_state(_computer, _tick_time)
+	_update_status()
 
 func _on_code_changed() -> void:
 	_dirty = true
@@ -136,7 +139,6 @@ func _assemble_editor() -> bool:
 		return false
 	
 	_program = result
-	_dirty = false
 	error_label.text = "OK (%d bytes)" % result.bytes.size()
 	error_label.add_theme_color_override("font_color", Color("7ee767"))
 	return true
@@ -149,3 +151,59 @@ func _update_pc_highlight() -> void:
 		var line_idx: int = clampi(int(_program.line_at[_computer.pc]) - 1, 0, code_editor.get_line_count() - 1)
 		code_editor.set_line_background_color(line_idx, PC_BG)
 		
+
+func _reset_simulation() -> bool:
+	_running = false
+	_tick_time = 0.0
+	if not _assemble_editor():
+		return false
+	var farm := Farm.new()
+	farm.load_map(DEMO_MAP, Vector2i(0, 2))
+	_computer = DroneComputer.new(farm)
+	_computer.load_program(_program)
+	_dirty = false
+	_update_pc_highlight()
+	return true
+
+func _on_run_pressed() -> void:
+	if _dirty or _computer == null or not _computer.is_running():
+		if not _reset_simulation():
+			return
+	_running = true
+
+func _on_stop_pressed() -> void:
+	_running = false
+	_update_pc_highlight()
+
+func _on_step_pressed() -> void:
+	_running = false
+	if _dirty or _computer == null:
+		if not _reset_simulation():
+			return
+		return
+	
+	if not _computer.is_running():
+		return
+	if _computer.busy_ticks > 0:
+		_computer.tick()
+	else:
+		_computer.step()
+	_update_pc_highlight()
+
+func _on_reset_pressed() -> void:
+	_reset_simulation()
+
+func _on_speed_selected(index: int) -> void:
+	ticks_per_second = float(speed_select.get_item_id(index))
+
+func _update_status() -> void:
+	var state := "PAUSED"
+	if _computer.jammed:
+		state = "BAD OPCODE"
+	elif _computer.halted:
+		state = "HALTED"
+	elif _running:
+		state = "RUNNING"
+	status_label.text = "%s   Tick %d   Cargo %d   Delivered %d" % [
+		state, _computer.ticks, _computer.farm.cargo, _computer.farm.delivered
+	]
