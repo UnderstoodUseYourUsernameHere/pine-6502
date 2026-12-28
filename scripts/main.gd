@@ -113,6 +113,7 @@ func _process(delta: float) -> void:
 		_tick_time = fmod(_tick_time, 1.0)
 		if not _computer.is_running():
 			_running = false
+		_update_pc_highlight()
 	else:
 		_tick_time = 0.0
 	farm_view.show_state(_computer, _tick_time)
