@@ -1,8 +1,24 @@
 extends Control
 
 @export var ticks_per_second := 20.0
-@onready var status_label: Label = $StatusLabel
-@onready var farm_view: FarmView = $FarmView
+@onready var run_button: Button = $Margin/RootVbox/TopBar/RunButton
+@onready var stop_button: Button = $Margin/RootVbox/TopBar/StopButton
+@onready var step_button: Button = $Margin/RootVbox/TopBar/StepButton
+@onready var reset_button: Button = $Margin/RootVbox/TopBar/ResetButton
+@onready var speed_select: OptionButton = $Margin/RootVbox/TopBar/SpeedSelect
+
+@onready var code_editor: CodeEdit = $Margin/RootVbox/BodySplit/LeftPane/CodeEdit
+@onready var error_label: Label = $Margin/RootVbox/BodySplit/LeftPane/ErrorLabel
+@onready var farm_view: FarmView = $Margin/RootVbox/BodySplit/RightPane/FarmPanel/FarmView
+
+@onready var reg_label: Label = $Margin/RootVbox/BodySplit/RightPane/DebugTabs/Registers/RegLabel
+@onready var zp_btn: Button = $Margin/RootVbox/BodySplit/RightPane/DebugTabs/Memory/MemBar/ZpBtn
+@onready var stack_btn: Button = $Margin/RootVbox/BodySplit/RightPane/DebugTabs/Memory/MemBar/StackBtn
+@onready var code_btn: Button = $Margin/RootVbox/BodySplit/RightPane/DebugTabs/Memory/MemBar/CodeBtn
+@onready var io_btn: Button = $Margin/RootVbox/BodySplit/RightPane/DebugTabs/Memory/MemBar/IoBtn
+@onready var mem_label: Label = $Margin/RootVbox/BodySplit/RightPane/DebugTabs/Memory/MemLabel
+
+@onready var status_label: Label = $%StatusLabel
 
 var _computer: DroneComputer
 var _tick_time := 0.0
@@ -45,10 +61,23 @@ reap:    LDA HERE
 """
 
 func _ready() -> void:
+	var mono := SystemFont.new()
+	mono.font_names = PackedStringArray(["Consoles", "Courier New", "Liberation Mono", "monospace"])
+	code_editor.add_theme_font_override("font", mono)
+	code_editor.add_theme_font_size_override("font_size", 14)
+	code_editor.gutters_draw_line_numbers = true
+	code_editor.syntax_highlighter = AsmHighlighter.create()
+	code_editor.text = DEMO_PROGRAM.strip_edges()
+	
+	reg_label.add_theme_font_override("font", mono)
+	reg_label.add_theme_font_size_override("font_size", 13)
+	mem_label.add_theme_font_override("font", mono)
+	mem_label.add_theme_font_size_override("font_size", 13)
+	
 	var progream := Assembler.new().assemble(DEMO_PROGRAM)
 	if not progream.ok():
 		var error := progream.errors[0]
-		status_label.text = "Line %d: %s" % [error["line"], error["message"]]
+		error_label.text = "Line %d: %s" % [error["line"], error["message"]]
 		set_process(false)
 		return
 	

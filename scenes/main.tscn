@@ -17,17 +17,125 @@ grow_vertical = 2
 theme = SubResource("Theme_wen4y")
 script = ExtResource("2_sugp2")
 
-[node name="StatusLabel" type="Label" parent="." unique_id=509504658]
+[node name="FarmView" parent="." unique_id=447254391 instance=ExtResource("2_0wfyh")]
+position = Vector2(320, 140)
+scale = Vector2(4, 4)
+
+[node name="Margin" type="MarginContainer" parent="." unique_id=791658029]
 layout_mode = 1
-anchors_preset = 10
+anchors_preset = 15
 anchor_right = 1.0
-offset_bottom = 30.0
+anchor_bottom = 1.0
 grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="RootVbox" type="VBoxContainer" parent="Margin" unique_id=1048554531]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TopBar" type="HBoxContainer" parent="Margin/RootVbox" unique_id=1905825343]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RunButton" type="Button" parent="Margin/RootVbox/TopBar" unique_id=1738336951]
+layout_mode = 2
+text = "Run"
+
+[node name="StopButton" type="Button" parent="Margin/RootVbox/TopBar" unique_id=282856431]
+layout_mode = 2
+text = "Stop"
+
+[node name="StepButton" type="Button" parent="Margin/RootVbox/TopBar" unique_id=2012782798]
+layout_mode = 2
+text = "Step"
+
+[node name="ResetButton" type="Button" parent="Margin/RootVbox/TopBar" unique_id=68976647]
+layout_mode = 2
+text = "Reset"
+
+[node name="SpeedSelect" type="OptionButton" parent="Margin/RootVbox/TopBar" unique_id=1746019434]
+layout_mode = 2
+
+[node name="StatusLabel" type="Label" parent="Margin/RootVbox/TopBar" unique_id=509504658]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 1
 theme_override_font_sizes/font_size = 22
 text = "PINE-6502 Booting..."
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="FarmView" parent="." unique_id=447254391 instance=ExtResource("2_0wfyh")]
-position = Vector2(320, 140)
+[node name="BodySplit" type="HSplitContainer" parent="Margin/RootVbox" unique_id=441941743]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LeftPane" type="VBoxContainer" parent="Margin/RootVbox/BodySplit" unique_id=1712737657]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CodeEdit" type="CodeEdit" parent="Margin/RootVbox/BodySplit/LeftPane" unique_id=174539717]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ErrorLabel" type="Label" parent="Margin/RootVbox/BodySplit/LeftPane" unique_id=980966554]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="RightPane" type="VBoxContainer" parent="Margin/RootVbox/BodySplit" unique_id=649960111]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="FarmPanel" type="Control" parent="Margin/RootVbox/BodySplit/RightPane" unique_id=597184140]
+clip_contents = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="FarmView" parent="Margin/RootVbox/BodySplit/RightPane/FarmPanel" unique_id=1335955683 instance=ExtResource("2_0wfyh")]
+position = Vector2(24, 16)
 scale = Vector2(4, 4)
+
+[node name="DebugTabs" type="TabContainer" parent="Margin/RootVbox/BodySplit/RightPane" unique_id=698267913]
+custom_minimum_size = Vector2(0, 200)
+layout_mode = 2
+current_tab = 0
+
+[node name="Registers" type="VBoxContainer" parent="Margin/RootVbox/BodySplit/RightPane/DebugTabs" unique_id=489370344]
+layout_mode = 2
+metadata/_tab_index = 0
+
+[node name="RegLabel" type="Label" parent="Margin/RootVbox/BodySplit/RightPane/DebugTabs/Registers" unique_id=649015172]
+layout_mode = 2
+
+[node name="Memory" type="VBoxContainer" parent="Margin/RootVbox/BodySplit/RightPane/DebugTabs" unique_id=532027916]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+metadata/_tab_index = 1
+
+[node name="MemBar" type="HBoxContainer" parent="Margin/RootVbox/BodySplit/RightPane/DebugTabs/Memory" unique_id=826152571]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ZpBtn" type="Button" parent="Margin/RootVbox/BodySplit/RightPane/DebugTabs/Memory/MemBar" unique_id=242818995]
+layout_mode = 2
+text = "\"$0000 ZP\""
+
+[node name="StackBtn" type="Button" parent="Margin/RootVbox/BodySplit/RightPane/DebugTabs/Memory/MemBar" unique_id=6967651]
+layout_mode = 2
+text = "\"$0100 STK\""
+
+[node name="CodeBtn" type="Button" parent="Margin/RootVbox/BodySplit/RightPane/DebugTabs/Memory/MemBar" unique_id=1406133354]
+layout_mode = 2
+text = "\"$0600 PRG\""
+
+[node name="IoBtn" type="Button" parent="Margin/RootVbox/BodySplit/RightPane/DebugTabs/Memory/MemBar" unique_id=1491973878]
+layout_mode = 2
+text = "\"$4000 IO\""
+
+[node name="MemLabel" type="Label" parent="Margin/RootVbox/BodySplit/RightPane/DebugTabs/Memory" unique_id=2124033591]
+layout_mode = 2
