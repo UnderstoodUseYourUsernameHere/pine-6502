@@ -17,10 +17,6 @@ grow_vertical = 2
 theme = SubResource("Theme_wen4y")
 script = ExtResource("2_sugp2")
 
-[node name="FarmView" parent="." unique_id=447254391 instance=ExtResource("2_0wfyh")]
-position = Vector2(320, 140)
-scale = Vector2(4, 4)
-
 [node name="Margin" type="MarginContainer" parent="." unique_id=791658029]
 layout_mode = 1
 anchors_preset = 15
@@ -73,6 +69,8 @@ vertical_alignment = 1
 [node name="BodySplit" type="HSplitContainer" parent="Margin/RootVbox" unique_id=441941743]
 layout_mode = 2
 size_flags_vertical = 3
+split_offsets = PackedInt32Array(460)
+split_offset = 460
 
 [node name="LeftPane" type="VBoxContainer" parent="Margin/RootVbox/BodySplit" unique_id=1712737657]
 layout_mode = 2

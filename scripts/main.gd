@@ -22,6 +22,15 @@ extends Control
 
 var _computer: DroneComputer
 var _tick_time := 0.0
+var _program: Assembler.Result
+var _running := false
+var _dirty := true
+var _check_timer := 0.0
+var _mem_base := 0x0600
+
+const ERROR_BG := Color(0.55, 0.16, 0.16, 0.55)
+const PC_BG := Color(0.28, 0.38, 0.52, 0.55)
+const CLEAR_BG := Color(0.0, 0.0, 0.0, 0.0)
 
 const MAX_TICKS_PER_FRAME := 200
 const DEMO_MAP := [
@@ -74,7 +83,7 @@ func _ready() -> void:
 	mem_label.add_theme_font_override("font", mono)
 	mem_label.add_theme_font_size_override("font_size", 13)
 	
-	var progream := Assembler.new().assemble(DEMO_PROGRAM)
+	var progream := Assembler.new().assemble(code_editor.text)
 	if not progream.ok():
 		var error := progream.errors[0]
 		error_label.text = "Line %d: %s" % [error["line"], error["message"]]
@@ -85,8 +94,14 @@ func _ready() -> void:
 	farm.load_map(DEMO_MAP, Vector2i(0, 2))
 	_computer = DroneComputer.new(farm)
 	_computer.load_program(progream)
+	code_editor.text_changed.connect(_on_code_changed)
 
 func _process(delta: float) -> void:
+	if _check_timer > 0.0:
+		_check_timer -= delta
+		if _check_timer <= 0.0:
+			_assemble_editor()
+			
 	_tick_time += delta * ticks_per_second
 	for i in mini(int(_tick_time), MAX_TICKS_PER_FRAME):
 		_computer.tick()
@@ -99,3 +114,38 @@ func _process(delta: float) -> void:
 	elif _computer.halted:
 		state = "HALTED"
 	status_label.text = "%s   Tick %d   Cargo %d   Delivered %d" % [state, _computer.ticks, _computer.farm.cargo, _computer.farm.delivered]
+
+func _on_code_changed() -> void:
+	_dirty = true
+	_check_timer = 0.25
+
+func _clear_line_highlights() -> void:
+	for i  in code_editor.get_line_count():
+		code_editor.set_line_background_color(i, CLEAR_BG)
+
+func _assemble_editor() -> bool:
+	_clear_line_highlights()
+	var result := Assembler.new().assemble(code_editor.text)
+	if not result.ok():
+		for err in result.errors:
+			var line_idx: int = clampi(int(err["line"]) - 1, 0, code_editor.get_line_count() - 1)
+			code_editor.set_line_background_color(line_idx, ERROR_BG)
+		var first := result.errors[0]
+		error_label.text = "Line %d: %s" % [first["line"], first["message"]]
+		error_label.add_theme_color_override("font_color", Color("ff7b72"))
+		return false
+	
+	_program = result
+	_dirty = false
+	error_label.text = "OK (%d bytes)" % result.bytes.size()
+	error_label.add_theme_color_override("font_color", Color("7ee767"))
+	return true
+
+func _update_pc_highlight() -> void:
+	_clear_line_highlights()
+	if _program == null or _computer == null:
+		return
+	if _program.line_at.has(_computer.pc):
+		var line_idx: int = clampi(int(_program.line_at[_computer.pc]) - 1, 0, code_editor.get_line_count() - 1)
+		code_editor.set_line_background_color(line_idx, PC_BG)
+		
